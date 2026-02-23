@@ -1,0 +1,1892 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simple Brokerage Dashboard (KB+ style)</title>
+  <meta name="color-scheme" content="light" />
+  <style>
+    :root{
+      /* Brand tokens (given) */
+      --kb-red:#E00000;
+      --kb-ink:#020203;
+      --kb-neutral:#97A6B6;
+
+      /* Derived UI tokens (kept close to KB+ feel: clean, calm, high contrast) */
+      --bg:#F6F7F9;
+      --surface:#FFFFFF;
+      --surface-2:#FBFBFC;
+      --border: color-mix(in srgb, var(--kb-neutral) 32%, #ffffff 68%);
+      --muted: color-mix(in srgb, var(--kb-neutral) 72%, var(--kb-ink) 28%);
+      --muted-2: color-mix(in srgb, var(--kb-neutral) 86%, var(--kb-ink) 14%);
+      --shadow: 0 10px 30px rgba(2,2,3,.08);
+      --shadow-soft: 0 6px 18px rgba(2,2,3,.06);
+
+      /* Red ramp ("jejich červená" = base red + states) */
+      --red-pressed: color-mix(in srgb, var(--kb-red) 86%, #000 14%);
+      --red-hover: color-mix(in srgb, var(--kb-red) 88%, #fff 12%);
+      --red-soft: color-mix(in srgb, var(--kb-red) 14%, #fff 86%);
+      --red-outline: color-mix(in srgb, var(--kb-red) 35%, #fff 65%);
+
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-sm: 12px;
+      --pad: 16px;
+      --pad-lg: 20px;
+      --pad-xl: 24px;
+
+      --max: 1180px;
+
+      --ok: #0A7A3D;
+      --warn: #B15A00;
+      --danger: var(--kb-red);
+
+      --focus: 0 0 0 4px var(--red-outline);
+
+      --mono: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+    }
+
+    *{box-sizing:border-box;}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family:var(--mono);
+      color:var(--kb-ink);
+      background:var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Layout */
+    .shell{
+      min-height:100vh;
+      display:grid;
+      grid-template-columns: 280px 1fr;
+      gap: 0;
+    }
+
+    .sidebar{
+      position:sticky;
+      top:0;
+      height:100vh;
+      padding: 18px 14px;
+      background: var(--surface);
+      border-right:1px solid var(--border);
+    }
+
+    .main{
+      min-height:100vh;
+      padding: 18px;
+    }
+
+    .container{
+      max-width: var(--max);
+      margin: 0 auto;
+    }
+
+    /* App header */
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding: 10px 10px 16px;
+      border-bottom:1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .logo{
+      width:36px;height:36px;
+      border-radius:10px;
+      background:
+        linear-gradient(180deg, var(--kb-red) 0 50%, var(--kb-ink) 50% 100%);
+      position:relative;
+      box-shadow: var(--shadow-soft);
+    }
+    .logo:after{
+      content:"";
+      position:absolute;
+      left:6px; right:6px;
+      top:50%;
+      height:2px;
+      background:#fff;
+      transform:translateY(-1px);
+      opacity:.95;
+    }
+    .brand h1{
+      font-size: 14px;
+      margin:0;
+      letter-spacing:.2px;
+    }
+    .brand p{
+      margin:2px 0 0;
+      font-size:12px;
+      color: var(--muted);
+    }
+
+    /* Nav */
+    .nav{
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      padding: 14px 6px;
+    }
+    .nav a{
+      text-decoration:none;
+      color: var(--kb-ink);
+      padding: 12px 12px;
+      border-radius: 14px;
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      border:1px solid transparent;
+    }
+    .nav a:hover{ background: var(--surface-2); }
+    .nav a.active{
+      background: var(--red-soft);
+      border-color: var(--red-outline);
+    }
+    .nav .icon{
+      width: 18px;
+      height:18px;
+      display:inline-block;
+      color: var(--kb-ink);
+    }
+
+    .sidebar .footer{
+      position:absolute;
+      bottom: 16px;
+      left: 14px;
+      right: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+    }
+
+    /* Top bar (main) */
+    .topbar{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .title h2{ margin:0; font-size: 20px; letter-spacing:.1px; }
+    .title p{ margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+
+    .pill{
+      display:flex;
+      gap: 10px;
+      align-items:center;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: var(--shadow-soft);
+    }
+    .pill .dot{
+      width:10px;height:10px;border-radius:99px;
+      background: var(--kb-red);
+      box-shadow: 0 0 0 4px var(--red-soft);
+    }
+    .pill strong{font-size:13px;}
+    .pill span{font-size:12px;color:var(--muted);}
+
+    /* Cards */
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+    }
+    .card{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--pad-xl);
+      box-shadow: var(--shadow-soft);
+      overflow:hidden;
+    }
+    .card.compact{ padding: var(--pad-lg); }
+    .card h3{ margin:0; font-size: 14px; }
+    .card .sub{ margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+    .kpi{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .kpi .value{ font-size: 28px; font-weight: 750; letter-spacing:-.3px; }
+    .kpi .delta{
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--surface-2);
+      white-space:nowrap;
+    }
+    .delta.pos{ color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--border) 65%); background: color-mix(in srgb, var(--ok) 10%, #fff 90%); }
+    .delta.neg{ color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, var(--border) 65%); background: color-mix(in srgb, var(--danger) 10%, #fff 90%); }
+
+    .actions{ display:flex; gap: 10px; flex-wrap:wrap; margin-top: 12px; }
+
+    .btn{
+      appearance:none;
+      border:1px solid var(--border);
+      background: var(--surface);
+      color: var(--kb-ink);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-weight: 650;
+      font-size: 13px;
+      cursor:pointer;
+      transition: transform .05s ease, background .12s ease, border-color .12s ease;
+    }
+    .btn:hover{ background: var(--surface-2); }
+    .btn:active{ transform: translateY(1px); }
+    .btn.primary{
+      border-color: transparent;
+      background: var(--kb-red);
+      color:#fff;
+      box-shadow: 0 10px 24px rgba(224,0,0,.18);
+    }
+    .btn.primary:hover{ background: var(--red-hover); }
+    .btn.primary:active{ background: var(--red-pressed); }
+
+    .btn.ghost{
+      background: transparent;
+      border-color: var(--border);
+    }
+
+    .btn.danger{
+      border-color: transparent;
+      background: var(--kb-ink);
+      color:#fff;
+    }
+
+    .btn:focus{ outline:none; box-shadow: var(--focus); }
+
+    /* Tables / lists */
+    .table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border-radius: var(--radius-lg);
+      border:1px solid var(--border);
+    }
+    .table th, .table td{
+      padding: 12px 14px;
+      border-bottom:1px solid var(--border);
+      font-size: 13px;
+      text-align:left;
+      vertical-align:middle;
+    }
+    .table th{
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface-2);
+      font-weight: 650;
+    }
+    .table tr:last-child td{ border-bottom:none; }
+    .right{ text-align:right !important; }
+
+    .tag{
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border:1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      display:inline-flex;
+      align-items:center;
+      gap: 6px;
+    }
+    .tag .mini-dot{ width:6px;height:6px;border-radius:99px;background:var(--kb-neutral); }
+
+    .asset{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+    }
+    .avatar{
+      width: 30px;height:30px;border-radius: 12px;
+      background: color-mix(in srgb, var(--kb-neutral) 22%, #fff 78%);
+      border: 1px solid var(--border);
+      display:flex;align-items:center;justify-content:center;
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--kb-ink);
+    }
+
+    /* Search + inputs */
+    .field{ display:flex; flex-direction:column; gap: 6px; }
+    label{ font-size: 12px; color: var(--muted); font-weight:650; }
+    input, select{
+      width:100%;
+      padding: 12px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--kb-ink);
+      font-size: 14px;
+      outline:none;
+    }
+    input:focus, select:focus{ box-shadow: var(--focus); border-color: var(--red-outline); }
+    .row{ display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .hint{ margin:8px 0 0; color: var(--muted); font-size: 12px; }
+
+    /* Sections */
+    .section{ display:none; }
+    .section.active{ display:block; }
+
+    /* Chart */
+    .chart-wrap{
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top:1px solid var(--border);
+    }
+    canvas{ width:100%; height: 170px; }
+
+    .segmented{
+      display:inline-flex;
+      border:1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .segmented button{
+      border:0;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--muted);
+      cursor:pointer;
+    }
+    .segmented button.active{
+      background: var(--surface);
+      color: var(--kb-ink);
+      box-shadow: var(--shadow-soft);
+    }
+    .segmented button:focus{ outline:none; box-shadow: var(--focus); }
+
+    /* Modal */
+    .backdrop{
+      position:fixed;
+      inset:0;
+      background: rgba(2,2,3,.44);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: 18px;
+      z-index:50;
+    }
+    .backdrop.show{ display:flex; }
+    .modal{
+      width: min(560px, 100%);
+      background: var(--surface);
+      border-radius: 22px;
+      border:1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .modal .head{
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .modal .head h3{ margin:0; font-size: 16px; }
+    .modal .head p{ margin:6px 0 0; color: var(--muted); font-size: 12px; }
+    .modal .body{ padding: 18px; }
+    .modal .foot{
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+      display:flex;
+      justify-content:space-between;
+      gap: 10px;
+      flex-wrap:wrap;
+      background: var(--surface-2);
+    }
+
+    .x{
+      border:1px solid var(--border);
+      background: var(--surface);
+      border-radius: 12px;
+      width: 38px;
+      height: 38px;
+      cursor:pointer;
+    }
+    .x:hover{ background: var(--surface-2); }
+    .x:focus{ outline:none; box-shadow: var(--focus); }
+
+    /* Toast */
+    .toasts{
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+      z-index: 60;
+    }
+    .toast{
+      width: min(420px, calc(100vw - 32px));
+      background: var(--surface);
+      border:1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      display:flex;
+      gap: 10px;
+      align-items:flex-start;
+    }
+    .toast .badge{
+      width: 10px;
+      height: 10px;
+      border-radius: 99px;
+      margin-top: 5px;
+      background: var(--kb-red);
+      box-shadow: 0 0 0 4px var(--red-soft);
+    }
+    .toast strong{ display:block; font-size: 13px; }
+    .toast span{ color: var(--muted); font-size: 12px; display:block; margin-top: 2px; }
+
+    /* Mobile */
+    .mobilebar{
+      display:none;
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: var(--surface);
+      border-top:1px solid var(--border);
+      padding: 8px 10px;
+      z-index: 40;
+    }
+    .mobilebar .tabs{
+      display:flex;
+      gap: 8px;
+      justify-content:space-between;
+    }
+    .tab{
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap: 4px;
+      padding: 8px 8px;
+      border-radius: 14px;
+      border:1px solid transparent;
+      color: var(--muted);
+      font-size: 11px;
+      text-decoration:none;
+    }
+    .tab.active{ background: var(--red-soft); border-color: var(--red-outline); color: var(--kb-ink); }
+
+    @media (max-width: 980px){
+      .shell{ grid-template-columns: 1fr; }
+      .sidebar{ display:none; }
+      .main{ padding-bottom: 86px; }
+      .mobilebar{ display:block; }
+      .row{ grid-template-columns: 1fr; }
+    }
+
+    /* Utility */
+    .col-12{ grid-column: span 12; }
+    .col-8{ grid-column: span 8; }
+    .col-7{ grid-column: span 7; }
+    .col-6{ grid-column: span 6; }
+    .col-5{ grid-column: span 5; }
+    .col-4{ grid-column: span 4; }
+    .col-3{ grid-column: span 3; }
+
+    @media (max-width: 980px){
+      .col-8,.col-7,.col-6,.col-5,.col-4,.col-3{ grid-column: span 12; }
+    }
+
+    .hr{ height:1px; background:var(--border); margin: 12px 0; }
+    .muted{ color: var(--muted); }
+    .small{ font-size: 12px; }
+    .mono{ font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+    /* Simple onboarding callout */
+    .callout{
+      border:1px solid var(--red-outline);
+      background: var(--red-soft);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .callout strong{ font-size: 13px; }
+    .callout p{ margin:6px 0 0; font-size: 12px; color: var(--muted); }
+
+    /* Prefer-reduced-motion */
+    @media (prefers-reduced-motion: reduce){
+      *{ transition:none !important; scroll-behavior:auto !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" aria-label="Postranní navigace">
+      <div class="brand" aria-label="Značka">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Invest+</h1>
+          <p>Simple brokerage demo</p>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navigace">
+        <a href="#" class="nav-link active" data-route="dashboard">
+          <span class="icon" aria-hidden="true">▦</span>
+          Dashboard
+        </a>
+        <a href="#" class="nav-link" data-route="invest">
+          <span class="icon" aria-hidden="true">＋</span>
+          Koupit / prodat
+        </a>
+        <a href="#" class="nav-link" data-route="activity">
+          <span class="icon" aria-hidden="true">≋</span>
+          Aktivita
+        </a>
+        <a href="#" class="nav-link" data-route="settings">
+          <span class="icon" aria-hidden="true">⚙</span>
+          Nastavení
+        </a>
+      </nav>
+
+      <div class="footer">
+        <div class="pill" role="status" aria-live="polite">
+          <div class="dot" aria-hidden="true"></div>
+          <div>
+            <strong class="mono" id="pillCash">–</strong><br/>
+            <span>Volná hotovost</span>
+          </div>
+        </div>
+        <button class="btn ghost" id="btnQuickBuy">Rychle koupit</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <div class="container">
+
+        <div class="topbar">
+          <div class="title">
+            <h2 id="pageTitle">Dashboard</h2>
+            <p id="pageSubtitle">Rychlý přehled: jak jste na tom a co vlastníte.</p>
+          </div>
+          <div class="pill" role="status" aria-live="polite">
+            <div class="dot" aria-hidden="true"></div>
+            <div>
+              <strong class="mono" id="pillTotal">–</strong><br/>
+              <span>Hodnota portfolia</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <section class="section active" id="dashboard" aria-label="Dashboard">
+
+          <div class="grid">
+            <div class="col-12">
+              <div class="callout" id="firstTimeCallout" hidden>
+                <div>
+                  <strong>Poprvé investujete? Začněme jednoduše.</strong>
+                  <p>1) Podívejte se na portfolio. 2) Zkuste koupit malou <b>frakci</b> ETF (např. 200 Kč). 3) Sledujte vývoj a učte se postupně.</p>
+                </div>
+                <button class="btn" id="dismissCallout">Rozumím</button>
+              </div>
+            </div>
+
+            <div class="card col-4" aria-label="Celková hodnota">
+              <h3>Celková hodnota</h3>
+              <p class="sub">Všechny pozice + hotovost</p>
+              <div class="kpi">
+                <div class="value mono" id="kpiTotal">–</div>
+                <div class="delta" id="kpiTotalDelta">–</div>
+              </div>
+            </div>
+
+            <div class="card col-4" aria-label="Dnešní změna">
+              <h3>Dnes</h3>
+              <p class="sub">Změna oproti včerejšku (simulace)</p>
+              <div class="kpi">
+                <div class="value mono" id="kpiDay">–</div>
+                <div class="delta" id="kpiDayPct">–</div>
+              </div>
+            </div>
+
+            <div class="card col-4" aria-label="Hotovost">
+              <h3>Hotovost</h3>
+              <p class="sub">Co můžete hned investovat</p>
+              <div class="kpi">
+                <div class="value mono" id="kpiCash">–</div>
+                <div class="delta" id="kpiCashHint">Bez poplatku (demo)</div>
+              </div>
+            </div>
+
+            <div class="card col-7" aria-label="Vývoj hodnoty">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div>
+                  <h3>Vývoj hodnoty</h3>
+                  <p class="sub">Jednoduchý graf pro rychlou orientaci</p>
+                </div>
+                <div class="segmented" aria-label="Období grafu">
+                  <button type="button" class="seg active" data-range="7">1T</button>
+                  <button type="button" class="seg" data-range="30">1M</button>
+                  <button type="button" class="seg" data-range="180">6M</button>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart" width="900" height="220" aria-label="Graf vývoje" role="img"></canvas>
+                <div class="hint">Tip: Pro nováčky je důležitější <b>pravidelnost</b> než časování trhu.</div>
+              </div>
+            </div>
+
+            <div class="card col-5" aria-label="Rychlé akce">
+              <h3>Rychlé akce</h3>
+              <p class="sub">Nejpoužívanější věci na pár kliknutí</p>
+              <div class="actions">
+                <button class="btn primary" id="ctaBuy">Koupit</button>
+                <button class="btn" id="ctaSell">Prodat</button>
+                <button class="btn" id="ctaDeposit">Přidat hotovost</button>
+                <button class="btn ghost" id="ctaLearn">Jak to funguje</button>
+              </div>
+              <div class="hr"></div>
+              <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <span class="tag"><span class="mini-dot" style="background:var(--ok)"></span> Dlouhodobě</span>
+                <span class="tag"><span class="mini-dot" style="background:var(--warn)"></span> Diverzifikace</span>
+                <span class="tag"><span class="mini-dot" style="background:var(--kb-red)"></span> Jednoduše</span>
+              </div>
+            </div>
+
+            <div class="card col-12" aria-label="Vaše pozice">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div>
+                  <h3>Co vlastníte</h3>
+                  <p class="sub">Pozice, průměrná nákupní cena a zisk/ztráta</p>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <div class="field" style="min-width:260px;">
+                    <label for="holdingsSearch">Hledat v portfoliu</label>
+                    <input id="holdingsSearch" type="search" placeholder="např. VTI, Apple…" />
+                  </div>
+                </div>
+              </div>
+
+              <div style="overflow:auto;margin-top:12px;">
+                <table class="table" aria-label="Tabulka pozic">
+                  <thead>
+                    <tr>
+                      <th>Instrument</th>
+                      <th class="right">Ks</th>
+                      <th class="right">Aktuální</th>
+                      <th class="right">Hodnota</th>
+                      <th class="right">P/L</th>
+                      <th class="right">Akce</th>
+                    </tr>
+                  </thead>
+                  <tbody id="holdingsTbody"></tbody>
+                </table>
+              </div>
+              <p class="hint">Pozn.: Ceny jsou <b>simulované</b> (random walk), aby to šlo testovat bez API.</p>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- INVEST (BUY/SELL) -->
+        <section class="section" id="invest" aria-label="Investovat">
+          <div class="grid">
+            <div class="card col-5" aria-label="Vyhledávání instrumentu">
+              <h3>Najít instrument</h3>
+              <p class="sub">Akcie, ETF a frakce akcií (demo)</p>
+              <div class="field" style="margin-top:12px;">
+                <label for="marketSearch">Hledat</label>
+                <input id="marketSearch" type="search" placeholder="např. VWCE, SPY, Tesla…" />
+              </div>
+              <div class="hr"></div>
+              <div id="marketList" style="display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;padding-right:6px;"></div>
+              <p class="hint">Zvolte instrument, nastavte částku (Kč) nebo počet kusů a potvrďte.</p>
+            </div>
+
+            <div class="card col-7" aria-label="Detail a nákup">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div>
+                  <h3 id="orderTitle">Vyberte instrument</h3>
+                  <p class="sub" id="orderSub">Klikněte na položku vlevo.</p>
+                </div>
+                <span class="tag" id="orderTag" hidden><span class="mini-dot"></span><span id="orderType">—</span></span>
+              </div>
+
+              <div class="hr"></div>
+
+              <div class="grid" style="align-items:start;">
+                <div class="col-6">
+                  <div class="card compact" style="box-shadow:none;">
+                    <h3>Cena</h3>
+                    <p class="sub">Aktuální simulovaná cena</p>
+                    <div class="kpi">
+                      <div class="value mono" id="priceNow">–</div>
+                      <div class="delta" id="priceMove">–</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="card compact" style="box-shadow:none;">
+                    <h3>Vaše hotovost</h3>
+                    <p class="sub">Limit pro nákup</p>
+                    <div class="kpi">
+                      <div class="value mono" id="cashNow">–</div>
+                      <div class="delta" id="cashHint">Doporučení: začněte malou částkou</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;" class="row">
+                <div class="field">
+                  <label for="orderSide">Akce</label>
+                  <select id="orderSide">
+                    <option value="buy">Koupit</option>
+                    <option value="sell">Prodat</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="orderMode">Zadat jako</label>
+                  <select id="orderMode">
+                    <option value="czk">Částka (CZK)</option>
+                    <option value="qty">Počet kusů (lze frakce)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;" class="row">
+                <div class="field">
+                  <label for="orderAmount">Hodnota</label>
+                  <input id="orderAmount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="např. 500" />
+                  <div class="hint" id="orderHint">Zadáte částku v Kč → spočítáme frakci.</div>
+                </div>
+                <div class="field">
+                  <label>Odhad</label>
+                  <input id="orderEstimate" type="text" readonly value="—" />
+                  <div class="hint" id="orderEstimateHint">Zobrazí se po výběru instrumentu.</div>
+                </div>
+              </div>
+
+              <div class="card compact" style="margin-top:14px; box-shadow:none; background: var(--surface-2);">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                  <div>
+                    <h3>Souhrn objednávky</h3>
+                    <p class="sub">Jednoduché, bez překvapení</p>
+                  </div>
+                  <div class="tag"><span class="mini-dot" style="background:var(--kb-red)"></span> Demo bez poplatků</div>
+                </div>
+                <div class="hr"></div>
+                <div style="display:grid;grid-template-columns: 1fr auto; gap: 10px;" class="mono">
+                  <div class="muted">Instrument</div><div id="sumSymbol">—</div>
+                  <div class="muted">Strana</div><div id="sumSide">—</div>
+                  <div class="muted">Částka / ks</div><div id="sumAmount">—</div>
+                  <div class="muted">Odhadované ks</div><div id="sumQty">—</div>
+                  <div class="muted">Odhadovaná hodnota</div><div id="sumValue">—</div>
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;flex-wrap:wrap;">
+                <button class="btn" id="btnResetOrder">Vyčistit</button>
+                <button class="btn primary" id="btnPreview" disabled>Pokračovat</button>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        <!-- ACTIVITY -->
+        <section class="section" id="activity" aria-label="Aktivita">
+          <div class="grid">
+            <div class="card col-12">
+              <h3>Aktivita</h3>
+              <p class="sub">Transakce a změny v portfoliu</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+                <button class="btn" id="btnExport">Export JSON</button>
+                <button class="btn danger" id="btnWipe">Smazat data (demo)</button>
+              </div>
+              <div class="hr"></div>
+              <div style="overflow:auto;">
+                <table class="table" aria-label="Transakce">
+                  <thead>
+                    <tr>
+                      <th>Čas</th>
+                      <th>Typ</th>
+                      <th>Instrument</th>
+                      <th class="right">Ks</th>
+                      <th class="right">Cena</th>
+                      <th class="right">Hodnota</th>
+                    </tr>
+                  </thead>
+                  <tbody id="txTbody"></tbody>
+                </table>
+              </div>
+              <p class="hint">Data se ukládají do <b>localStorage</b> v prohlížeči (GitHub Pages friendly).</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section class="section" id="settings" aria-label="Nastavení">
+          <div class="grid">
+            <div class="card col-6">
+              <h3>Nastavení demo</h3>
+              <p class="sub">V reálné aplikaci by tu byla bezpečnost, účty, KYC apod.</p>
+
+              <div style="margin-top:12px;" class="field">
+                <label for="setCurrency">Měna zobrazení</label>
+                <select id="setCurrency">
+                  <option value="CZK">CZK</option>
+                  <option value="EUR">EUR</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+
+              <div style="margin-top:12px;" class="field">
+                <label for="setStartCash">Startovní hotovost (resetuje demo)</label>
+                <input id="setStartCash" type="number" min="0" step="1" placeholder="např. 20000" />
+                <div class="hint">Použije se po kliknutí na „Použít a resetovat“.</div>
+              </div>
+
+              <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+                <button class="btn" id="btnApply">Použít a resetovat</button>
+                <button class="btn ghost" id="btnShowTokens">Ukázat design tokeny</button>
+              </div>
+            </div>
+
+            <div class="card col-6">
+              <h3>Design tokeny</h3>
+              <p class="sub">Použité barvy (dle zadání) a odvozené stavy</p>
+              <div class="hr"></div>
+              <div id="tokens" class="mono small"></div>
+              <p class="hint">Base barvy: <b>#E00000</b>, <b>#020203</b>, <b>#97A6B6</b>. Odvozené odstíny jsou vypočítané přes <code>color-mix()</code>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile bottom nav -->
+  <div class="mobilebar" aria-label="Spodní navigace">
+    <div class="tabs">
+      <a href="#" class="tab active" data-route="dashboard">▦<div>Dashboard</div></a>
+      <a href="#" class="tab" data-route="invest">＋<div>Investovat</div></a>
+      <a href="#" class="tab" data-route="activity">≋<div>Aktivita</div></a>
+      <a href="#" class="tab" data-route="settings">⚙<div>Nastavení</div></a>
+    </div>
+  </div>
+
+  <!-- Order preview modal -->
+  <div class="backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mDesc">
+    <div class="modal">
+      <div class="head">
+        <div>
+          <h3 id="mTitle">Potvrzení objednávky</h3>
+          <p id="mDesc">Zkontrolujte údaje a potvrďte. (Demo)</p>
+        </div>
+        <button class="x" id="mClose" aria-label="Zavřít">✕</button>
+      </div>
+      <div class="body">
+        <div class="card compact" style="box-shadow:none; background: var(--surface-2);">
+          <div style="display:grid;grid-template-columns: 1fr auto; gap: 10px;" class="mono">
+            <div class="muted">Instrument</div><div id="mSymbol">—</div>
+            <div class="muted">Strana</div><div id="mSide">—</div>
+            <div class="muted">Ks</div><div id="mQty">—</div>
+            <div class="muted">Cena</div><div id="mPrice">—</div>
+            <div class="muted">Hodnota</div><div id="mValue">—</div>
+          </div>
+        </div>
+        <p class="hint">V reálu by tu byla validace, rizika, tržní/limitní příkaz, a souhlas s podmínkami.</p>
+      </div>
+      <div class="foot">
+        <button class="btn" id="mBack">Zpět</button>
+        <button class="btn primary" id="mConfirm">Potvrdit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toasts" id="toasts" aria-live="polite" aria-relevant="additions"></div>
+
+  <script>
+  /********************
+   *  Simple brokerage demo
+   *  - No external deps
+   *  - LocalStorage persistence
+   *  - Simulated market prices
+   ********************/
+
+  const STORE_KEY = 'invest_plus_demo_v1';
+
+  const fmt = {
+    money(amount, currency='CZK'){
+      try {
+        return new Intl.NumberFormat('cs-CZ', { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount);
+      } catch {
+        return `${amount.toFixed(2)} ${currency}`;
+      }
+    },
+    num(n, max=6){
+      return new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: max }).format(n);
+    },
+    dt(ts){
+      return new Intl.DateTimeFormat('cs-CZ', { dateStyle:'medium', timeStyle:'short' }).format(new Date(ts));
+    }
+  };
+
+  const DEFAULT_MARKET = [
+    {symbol:'VWCE', name:'Vanguard FTSE All-World UCITS ETF', type:'ETF', currency:'EUR', base: 118.42},
+    {symbol:'VTI',  name:'Vanguard Total Stock Market ETF', type:'ETF', currency:'USD', base: 246.35},
+    {symbol:'SPY',  name:'SPDR S&P 500 ETF Trust', type:'ETF', currency:'USD', base: 507.22},
+    {symbol:'AAPL', name:'Apple Inc.', type:'Stock', currency:'USD', base: 189.12},
+    {symbol:'MSFT', name:'Microsoft Corp.', type:'Stock', currency:'USD', base: 414.28},
+    {symbol:'TSLA', name:'Tesla Inc.', type:'Stock', currency:'USD', base: 202.04},
+    {symbol:'CEZ',  name:'ČEZ, a.s.', type:'Stock', currency:'CZK', base: 986.0},
+    {symbol:'QQQ',  name:'Invesco QQQ Trust', type:'ETF', currency:'USD', base: 441.90},
+  ];
+
+  const FX = {
+    // fixed rates for demo (CZK per unit)
+    CZK: 1,
+    EUR: 25.2,
+    USD: 23.3,
+  };
+
+  function loadState(){
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      try { return JSON.parse(raw); } catch(e){}
+    }
+    // default
+    return {
+      version: 1,
+      currency: 'CZK',
+      cash: 20000,
+      holdings: {
+        // symbol: {qty, avgPriceCzk}
+        // start with empty to trigger onboarding
+      },
+      transactions: [],
+      priceState: {},
+      history: [],
+      lastTotal: null,
+      onboardingDismissed: false,
+    };
+  }
+
+  function saveState(){
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  function seedPrices(){
+    // initialize per symbol {price, prev, currency}
+    DEFAULT_MARKET.forEach(a => {
+      if(!state.priceState[a.symbol]){
+        state.priceState[a.symbol] = {
+          price: a.base,
+          prev: a.base,
+          currency: a.currency,
+          drift: (Math.random()*2-1) * 0.0008,
+          vol: 0.012 + Math.random()*0.01
+        };
+      }
+    });
+  }
+
+  function toCzk(symbolPrice, currency){
+    return symbolPrice * (FX[currency] ?? 1);
+  }
+
+  function portfolioValueCzk(){
+    let v = state.cash;
+    for(const [sym, h] of Object.entries(state.holdings)){
+      const p = state.priceState[sym];
+      if(!p) continue;
+      v += h.qty * toCzk(p.price, p.currency);
+    }
+    return v;
+  }
+
+  function calcPL(sym){
+    const h = state.holdings[sym];
+    if(!h) return {pl:0, plPct:0, value:0};
+    const p = state.priceState[sym];
+    const cur = h.qty * toCzk(p.price, p.currency);
+    const cost = h.qty * h.avgPriceCzk;
+    const pl = cur - cost;
+    const plPct = cost>0 ? (pl/cost) : 0;
+    return {pl, plPct, value:cur};
+  }
+
+  function pushToast(title, message){
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = `<div class="badge" aria-hidden="true"></div><div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(message)}</span></div>`;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateY(6px)'; }, 3500);
+    setTimeout(()=>{ el.remove(); }, 4100);
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // --- UI refs
+  const routes = ['dashboard','invest','activity','settings'];
+  const pageTitle = document.getElementById('pageTitle');
+  const pageSubtitle = document.getElementById('pageSubtitle');
+
+  const titles = {
+    dashboard: ['Dashboard','Rychlý přehled: jak jste na tom a co vlastníte.'],
+    invest: ['Koupit / prodat','Najděte instrument a udělejte jednoduchý nákup (včetně frakcí).'],
+    activity: ['Aktivita','Seznam transakcí a změn v portfoliu.'],
+    settings: ['Nastavení','Demo nastavení, měna a reset.'],
+  };
+
+  function setRoute(route){
+    routes.forEach(r => document.getElementById(r).classList.toggle('active', r===route));
+
+    // Sidebar nav
+    document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.route===route));
+    // Mobile tabs
+    document.querySelectorAll('.tab').forEach(a => a.classList.toggle('active', a.dataset.route===route));
+
+    const [t, s] = titles[route] || ['',''];
+    pageTitle.textContent = t;
+    pageSubtitle.textContent = s;
+  }
+
+  function wireNav(){
+    document.querySelectorAll('[data-route]').forEach(a => {
+      a.addEventListener('click', (e)=>{
+        e.preventDefault();
+        setRoute(a.dataset.route);
+      });
+    });
+  }
+
+  // --- Render: KPI / holdings / market / tx
+  function renderPills(){
+    const total = portfolioValueCzk();
+    document.getElementById('pillTotal').textContent = fmt.money(convertFromCzk(total), state.currency);
+    document.getElementById('pillCash').textContent = fmt.money(convertFromCzk(state.cash), state.currency);
+  }
+
+  function convertFromCzk(czk){
+    // convert from CZK to display currency
+    const cur = state.currency;
+    return czk / (FX[cur] ?? 1);
+  }
+
+  function renderKpis(){
+    const totalCzk = portfolioValueCzk();
+    const total = convertFromCzk(totalCzk);
+
+    // day change simulated from lastTotal
+    let delta = 0;
+    let deltaPct = 0;
+    if(state.lastTotal != null){
+      delta = totalCzk - state.lastTotal;
+      deltaPct = state.lastTotal ? (delta / state.lastTotal) : 0;
+    }
+
+    document.getElementById('kpiTotal').textContent = fmt.money(total, state.currency);
+
+    const d = document.getElementById('kpiTotalDelta');
+    if(delta === 0){
+      d.textContent = '—';
+      d.className = 'delta';
+    } else {
+      const sign = delta > 0 ? '+' : '';
+      d.textContent = `${sign}${fmt.money(convertFromCzk(delta), state.currency)} (${sign}${(deltaPct*100).toFixed(2)}%)`;
+      d.className = 'delta ' + (delta>0 ? 'pos' : 'neg');
+    }
+
+    // Today KPI
+    const dayAbs = convertFromCzk(delta);
+    document.getElementById('kpiDay').textContent = fmt.money(dayAbs, state.currency);
+    const dayPctEl = document.getElementById('kpiDayPct');
+    if(state.lastTotal == null){
+      dayPctEl.textContent = '—';
+      dayPctEl.className = 'delta';
+    } else {
+      const sign = delta > 0 ? '+' : '';
+      dayPctEl.textContent = `${sign}${(deltaPct*100).toFixed(2)}%`;
+      dayPctEl.className = 'delta ' + (delta>0 ? 'pos' : (delta<0 ? 'neg' : ''));
+    }
+
+    // Cash KPI
+    document.getElementById('kpiCash').textContent = fmt.money(convertFromCzk(state.cash), state.currency);
+    document.getElementById('cashNow').textContent = fmt.money(convertFromCzk(state.cash), state.currency);
+
+    // Keep for next tick
+    state.lastTotal = totalCzk;
+    saveState();
+  }
+
+  function renderHoldings(){
+    const q = (document.getElementById('holdingsSearch').value || '').toLowerCase().trim();
+    const tbody = document.getElementById('holdingsTbody');
+    tbody.innerHTML = '';
+
+    const entries = Object.entries(state.holdings)
+      .map(([sym, h]) => ({sym, ...h, meta: DEFAULT_MARKET.find(a=>a.symbol===sym)}))
+      .filter(x => {
+        const hay = `${x.sym} ${x.meta?.name||''} ${x.meta?.type||''}`.toLowerCase();
+        return q ? hay.includes(q) : true;
+      })
+      .sort((a,b)=>{
+        const va = calcPL(a.sym).value;
+        const vb = calcPL(b.sym).value;
+        return vb - va;
+      });
+
+    if(entries.length === 0){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="6" class="muted">Zatím tu nic není. Klikněte na <b>Koupit</b> a zkuste třeba 200 Kč do ETF.</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for(const row of entries){
+      const p = state.priceState[row.sym];
+      const {pl, plPct, value} = calcPL(row.sym);
+      const plSign = pl>0?'+':'';
+      const plClass = pl>0?'pos':(pl<0?'neg':'');
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>
+          <div class="asset">
+            <div class="avatar" aria-hidden="true">${row.sym.slice(0,2)}</div>
+            <div>
+              <div style="font-weight:750;">${row.sym} <span class="tag" style="margin-left:8px;"><span class="mini-dot"></span>${row.meta?.type||'—'}</span></div>
+              <div class="muted small">${escapeHtml(row.meta?.name||'')}</div>
+            </div>
+          </div>
+        </td>
+        <td class="right mono">${fmt.num(row.qty, 6)}</td>
+        <td class="right mono">${fmt.money(convertFromCzk(toCzk(p.price, p.currency)), state.currency)}</td>
+        <td class="right mono">${fmt.money(convertFromCzk(value), state.currency)}</td>
+        <td class="right mono"><span class="delta ${plClass}">${plSign}${fmt.money(convertFromCzk(pl), state.currency)} (${plSign}${(plPct*100).toFixed(2)}%)</span></td>
+        <td class="right">
+          <button class="btn" data-action="buy" data-sym="${row.sym}">Koupit</button>
+          <button class="btn" data-action="sell" data-sym="${row.sym}">Prodat</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    // wire row actions
+    tbody.querySelectorAll('button[data-action]').forEach(btn => {
+      btn.addEventListener('click', ()=>{
+        const sym = btn.dataset.sym;
+        const action = btn.dataset.action;
+        setRoute('invest');
+        selectInstrument(sym);
+        document.getElementById('orderSide').value = action;
+        updateOrder();
+      });
+    });
+  }
+
+  function renderMarketList(){
+    const q = (document.getElementById('marketSearch').value || '').toLowerCase().trim();
+    const list = document.getElementById('marketList');
+    list.innerHTML = '';
+
+    const items = DEFAULT_MARKET
+      .filter(a => {
+        const hay = `${a.symbol} ${a.name} ${a.type}`.toLowerCase();
+        return q ? hay.includes(q) : true;
+      })
+      .map(a => {
+        const ps = state.priceState[a.symbol];
+        const priceCzk = toCzk(ps.price, ps.currency);
+        const prevCzk = toCzk(ps.prev, ps.currency);
+        const chg = priceCzk - prevCzk;
+        const chgPct = prevCzk ? chg/prevCzk : 0;
+        return { ...a, priceCzk, chg, chgPct };
+      });
+
+    items.forEach(a => {
+      const row = document.createElement('button');
+      row.className = 'btn';
+      row.style.textAlign = 'left';
+      row.style.borderRadius = '16px';
+      row.style.padding = '12px 12px';
+      row.style.display = 'flex';
+      row.style.alignItems = 'center';
+      row.style.justifyContent = 'space-between';
+      row.style.gap = '12px';
+
+      const chgSign = a.chg>0?'+':'';
+      const cl = a.chg>0?'pos':(a.chg<0?'neg':'');
+
+      row.innerHTML = `
+        <div style="display:flex;gap:10px;align-items:center;min-width:0;">
+          <div class="avatar" aria-hidden="true">${a.symbol.slice(0,2)}</div>
+          <div style="min-width:0;">
+            <div style="font-weight:800;">${a.symbol} <span class="tag" style="margin-left:8px;"><span class="mini-dot"></span>${a.type}</span></div>
+            <div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.name)}</div>
+          </div>
+        </div>
+        <div class="right" style="flex:0 0 auto;">
+          <div class="mono" style="font-weight:800;">${fmt.money(convertFromCzk(a.priceCzk), state.currency)}</div>
+          <div class="mono"><span class="delta ${cl}">${chgSign}${(a.chgPct*100).toFixed(2)}%</span></div>
+        </div>
+      `;
+
+      row.addEventListener('click', ()=> selectInstrument(a.symbol));
+      list.appendChild(row);
+    });
+
+    if(items.length === 0){
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'Nic nenalezeno.';
+      list.appendChild(p);
+    }
+  }
+
+  function renderTransactions(){
+    const tbody = document.getElementById('txTbody');
+    tbody.innerHTML = '';
+
+    const txs = [...state.transactions].sort((a,b)=>b.ts-a.ts);
+    if(txs.length === 0){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="6" class="muted">Zatím žádná aktivita. Zkuste nákup frakce.</td>`;
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for(const t of txs){
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="mono">${fmt.dt(t.ts)}</td>
+        <td><span class="tag"><span class="mini-dot" style="background:${t.type==='BUY'?'var(--ok)':(t.type==='SELL'?'var(--kb-red)':'var(--kb-neutral)')}"></span>${t.type}</span></td>
+        <td class="mono">${t.symbol || '—'}</td>
+        <td class="right mono">${t.qty != null ? fmt.num(t.qty, 6) : '—'}</td>
+        <td class="right mono">${t.priceCzk != null ? fmt.money(convertFromCzk(t.priceCzk), state.currency) : '—'}</td>
+        <td class="right mono">${t.valueCzk != null ? fmt.money(convertFromCzk(t.valueCzk), state.currency) : '—'}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  // --- Chart
+  let rangeDays = 30;
+  function ensureHistory(){
+    // store total value history in CZK
+    if(!Array.isArray(state.history)) state.history = [];
+    // keep only last 200 points
+    if(state.history.length > 220) state.history = state.history.slice(-220);
+  }
+
+  function pushHistoryPoint(){
+    ensureHistory();
+    const now = Date.now();
+    const total = portfolioValueCzk();
+    state.history.push({ts: now, total});
+    saveState();
+  }
+
+  function drawChart(){
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+
+    // handle DPR
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+
+    ctx.clearRect(0,0,w,h);
+
+    const ptsAll = (state.history || []).slice(-rangeDays);
+    if(ptsAll.length < 2){
+      // placeholder
+      ctx.fillStyle = 'rgba(151,166,182,.45)';
+      ctx.font = '12px system-ui';
+      ctx.fillText('Graf se začne kreslit po chvíli používání.', 10, 18);
+      return;
+    }
+
+    const pts = ptsAll.map(p => ({x:p.ts, y: convertFromCzk(p.total)}));
+
+    const minY = Math.min(...pts.map(p=>p.y));
+    const maxY = Math.max(...pts.map(p=>p.y));
+    const left = 8;
+    const top = 6;
+    const right = 8;
+    const bottom = 18;
+
+    const x0 = left;
+    const y0 = top;
+    const x1 = w - right;
+    const y1 = h - bottom;
+
+    const xMin = pts[0].x;
+    const xMax = pts[pts.length-1].x;
+
+    const ySpan = (maxY - minY) || 1;
+
+    const mapX = (x)=> x0 + ( (x - xMin) / (xMax - xMin || 1) ) * (x1 - x0);
+    const mapY = (y)=> y1 - ( (y - minY) / ySpan ) * (y1 - y0);
+
+    // grid
+    ctx.strokeStyle = 'rgba(151,166,182,.30)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4,4]);
+    for(let i=0;i<3;i++){
+      const gy = y0 + (i/2) * (y1-y0);
+      ctx.beginPath();
+      ctx.moveTo(x0, gy);
+      ctx.lineTo(x1, gy);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // area
+    const grad = ctx.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, 'rgba(224,0,0,.16)');
+    grad.addColorStop(1, 'rgba(224,0,0,0)');
+
+    ctx.beginPath();
+    ctx.moveTo(mapX(pts[0].x), mapY(pts[0].y));
+    for(const p of pts){
+      ctx.lineTo(mapX(p.x), mapY(p.y));
+    }
+    ctx.lineTo(mapX(pts[pts.length-1].x), y1);
+    ctx.lineTo(mapX(pts[0].x), y1);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // line
+    ctx.beginPath();
+    ctx.moveTo(mapX(pts[0].x), mapY(pts[0].y));
+    for(const p of pts){
+      ctx.lineTo(mapX(p.x), mapY(p.y));
+    }
+    ctx.strokeStyle = '#E00000';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // last point
+    const last = pts[pts.length-1];
+    const lx = mapX(last.x), ly = mapY(last.y);
+    ctx.fillStyle = '#E00000';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.5, 0, Math.PI*2);
+    ctx.fill();
+
+    // label
+    ctx.fillStyle = 'rgba(2,2,3,.72)';
+    ctx.font = '12px system-ui';
+    ctx.fillText(fmt.money(last.y, state.currency), 10, h-4);
+  }
+
+  // --- Order flow
+  let selectedSymbol = null;
+
+  function selectInstrument(sym){
+    selectedSymbol = sym;
+    const meta = DEFAULT_MARKET.find(a=>a.symbol===sym);
+    document.getElementById('orderTitle').textContent = `${meta.symbol} — ${meta.name}`;
+    document.getElementById('orderSub').textContent = `${meta.type} • kotace ${meta.currency} • nákup i frakce`;
+
+    const tag = document.getElementById('orderTag');
+    tag.hidden = false;
+    document.getElementById('orderType').textContent = meta.type;
+
+    updateOrder(true);
+    pushToast('Instrument vybrán', `${meta.symbol} připraven k obchodování.`);
+  }
+
+  function updateOrder(resetAmount=false){
+    const priceEl = document.getElementById('priceNow');
+    const moveEl  = document.getElementById('priceMove');
+    const cashEl  = document.getElementById('cashNow');
+
+    cashEl.textContent = fmt.money(convertFromCzk(state.cash), state.currency);
+
+    if(!selectedSymbol){
+      priceEl.textContent = '—';
+      moveEl.textContent = '—';
+      document.getElementById('btnPreview').disabled = true;
+      updateSummary(null);
+      return;
+    }
+
+    const ps = state.priceState[selectedSymbol];
+    const pCzk = toCzk(ps.price, ps.currency);
+    const prevCzk = toCzk(ps.prev, ps.currency);
+    const chg = pCzk - prevCzk;
+    const chgPct = prevCzk ? chg/prevCzk : 0;
+
+    priceEl.textContent = fmt.money(convertFromCzk(pCzk), state.currency);
+
+    const sign = chg>0?'+':'';
+    moveEl.textContent = `${sign}${(chgPct*100).toFixed(2)}%`;
+    moveEl.className = 'delta ' + (chg>0?'pos':(chg<0?'neg':''));
+
+    if(resetAmount){
+      document.getElementById('orderAmount').value = '';
+      document.getElementById('orderEstimate').value = '—';
+    }
+
+    // hints
+    const mode = document.getElementById('orderMode').value;
+    document.getElementById('orderHint').textContent = mode==='czk'
+      ? 'Zadáte částku v Kč → spočítáme frakci.'
+      : 'Zadáte počet kusů (může být i 0,25 apod.).';
+
+    computeEstimate();
+  }
+
+  function computeEstimate(){
+    const btn = document.getElementById('btnPreview');
+    const amountInput = document.getElementById('orderAmount');
+    const estimateInput = document.getElementById('orderEstimate');
+
+    if(!selectedSymbol){
+      btn.disabled = true;
+      estimateInput.value = '—';
+      updateSummary(null);
+      return;
+    }
+
+    const ps = state.priceState[selectedSymbol];
+    const pCzk = toCzk(ps.price, ps.currency);
+
+    const side = document.getElementById('orderSide').value;
+    const mode = document.getElementById('orderMode').value;
+
+    const raw = parseFloat(amountInput.value);
+    if(!isFinite(raw) || raw<=0){
+      btn.disabled = true;
+      estimateInput.value = '—';
+      updateSummary(null);
+      return;
+    }
+
+    let qty = 0;
+    let valueCzk = 0;
+
+    if(mode==='czk'){
+      valueCzk = raw;
+      qty = raw / pCzk;
+    } else {
+      qty = raw;
+      valueCzk = qty * pCzk;
+    }
+
+    // cap decimals for UI
+    const qtyRounded = Math.round(qty * 1e6) / 1e6;
+
+    // validation
+    if(side==='buy'){
+      if(valueCzk > state.cash + 1e-6){
+        btn.disabled = true;
+        estimateInput.value = 'Nedostatek hotovosti';
+        updateSummary({symbol:selectedSymbol, side, qty:qtyRounded, priceCzk:pCzk, valueCzk, invalid:'cash'});
+        return;
+      }
+    } else {
+      const held = state.holdings[selectedSymbol]?.qty || 0;
+      if(qtyRounded > held + 1e-9){
+        btn.disabled = true;
+        estimateInput.value = 'Nemáte tolik ks';
+        updateSummary({symbol:selectedSymbol, side, qty:qtyRounded, priceCzk:pCzk, valueCzk, invalid:'qty'});
+        return;
+      }
+    }
+
+    btn.disabled = false;
+    estimateInput.value = `${fmt.num(qtyRounded, 6)} ks (${fmt.money(convertFromCzk(valueCzk), state.currency)})`;
+    updateSummary({symbol:selectedSymbol, side, qty:qtyRounded, priceCzk:pCzk, valueCzk});
+  }
+
+  function updateSummary(order){
+    const set = (id, v)=> document.getElementById(id).textContent = v;
+    if(!order){
+      set('sumSymbol','—');
+      set('sumSide','—');
+      set('sumAmount','—');
+      set('sumQty','—');
+      set('sumValue','—');
+      return;
+    }
+    const mode = document.getElementById('orderMode').value;
+    const raw = parseFloat(document.getElementById('orderAmount').value);
+
+    set('sumSymbol', order.symbol);
+    set('sumSide', order.side==='buy' ? 'Koupit' : 'Prodat');
+    set('sumAmount', mode==='czk' ? fmt.money(raw, 'CZK') : `${fmt.num(raw, 6)} ks`);
+    set('sumQty', `${fmt.num(order.qty, 6)} ks`);
+    set('sumValue', fmt.money(convertFromCzk(order.valueCzk), state.currency));
+  }
+
+  // Modal helpers
+  const modal = document.getElementById('modal');
+  let lastFocus = null;
+  let pendingOrder = null;
+
+  function openModal(order){
+    pendingOrder = order;
+    // Fill
+    document.getElementById('mSymbol').textContent = order.symbol;
+    document.getElementById('mSide').textContent = order.side==='buy' ? 'Koupit' : 'Prodat';
+    document.getElementById('mQty').textContent = `${fmt.num(order.qty, 6)} ks`;
+    document.getElementById('mPrice').textContent = fmt.money(convertFromCzk(order.priceCzk), state.currency);
+    document.getElementById('mValue').textContent = fmt.money(convertFromCzk(order.valueCzk), state.currency);
+
+    lastFocus = document.activeElement;
+    modal.classList.add('show');
+    document.getElementById('mConfirm').focus();
+  }
+  function closeModal(){
+    modal.classList.remove('show');
+    if(lastFocus) lastFocus.focus();
+    pendingOrder = null;
+  }
+
+  function executeOrder(order){
+    const sym = order.symbol;
+    const qty = order.qty;
+    const valueCzk = order.valueCzk;
+
+    if(order.side==='buy'){
+      // update average price in CZK
+      const current = state.holdings[sym] || {qty:0, avgPriceCzk:0};
+      const oldCost = current.qty * current.avgPriceCzk;
+      const newCost = oldCost + valueCzk;
+      const newQty = current.qty + qty;
+      const newAvg = newCost / (newQty || 1);
+
+      state.cash -= valueCzk;
+      state.holdings[sym] = {qty: newQty, avgPriceCzk: newAvg};
+
+      state.transactions.push({
+        ts: Date.now(),
+        type: 'BUY',
+        symbol: sym,
+        qty,
+        priceCzk: order.priceCzk,
+        valueCzk
+      });
+
+      pushToast('Nákup hotový', `${sym} +${fmt.num(qty,6)} ks`);
+
+    } else {
+      const current = state.holdings[sym];
+      if(!current) return;
+
+      // realize sell at current price; keep avg for remaining
+      const newQty = Math.max(0, current.qty - qty);
+      state.cash += valueCzk;
+      if(newQty <= 1e-9){
+        delete state.holdings[sym];
+      } else {
+        state.holdings[sym].qty = newQty;
+      }
+
+      state.transactions.push({
+        ts: Date.now(),
+        type: 'SELL',
+        symbol: sym,
+        qty,
+        priceCzk: order.priceCzk,
+        valueCzk
+      });
+
+      pushToast('Prodej hotový', `${sym} -${fmt.num(qty,6)} ks`);
+    }
+
+    saveState();
+    renderAll();
+    // keep route on invest for flow
+  }
+
+  function clearOrder(){
+    selectedSymbol = selectedSymbol; // keep selection
+    document.getElementById('orderAmount').value = '';
+    document.getElementById('orderEstimate').value = '—';
+    document.getElementById('btnPreview').disabled = true;
+    updateSummary(null);
+  }
+
+  // --- Simulate market
+  function tickPrices(){
+    for(const sym of Object.keys(state.priceState)){
+      const s = state.priceState[sym];
+      s.prev = s.price;
+      // geometric random walk
+      const shock = (Math.random()*2 - 1) * s.vol;
+      const change = s.drift + shock;
+      s.price = Math.max(0.01, s.price * (1 + change));
+    }
+  }
+
+  // --- Onboarding
+  function maybeShowOnboarding(){
+    const hasHoldings = Object.keys(state.holdings).length > 0;
+    const callout = document.getElementById('firstTimeCallout');
+    if(!hasHoldings && !state.onboardingDismissed){
+      callout.hidden = false;
+    } else {
+      callout.hidden = true;
+    }
+  }
+
+  // --- Settings / export
+  function exportJson(){
+    const data = {
+      ...state,
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'invest-plus-demo-export.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    pushToast('Export', 'Soubor JSON byl stažen.');
+  }
+
+  function wipe(){
+    if(!confirm('Opravdu smazat všechna demo data (localStorage)?')) return;
+    localStorage.removeItem(STORE_KEY);
+    state = loadState();
+    seedPrices();
+    pushHistoryPoint();
+    renderAll();
+    pushToast('Hotovo', 'Data byla smazána.');
+  }
+
+  function applySettings(){
+    const cur = document.getElementById('setCurrency').value;
+    const start = parseFloat(document.getElementById('setStartCash').value);
+
+    state.currency = cur;
+    const startCash = (isFinite(start) && start>=0) ? start : 20000;
+
+    // reset holdings & tx & cash
+    state.cash = startCash;
+    state.holdings = {};
+    state.transactions = [];
+    state.history = [];
+    state.lastTotal = null;
+    state.onboardingDismissed = false;
+
+    saveState();
+    pushHistoryPoint();
+    renderAll();
+    setRoute('dashboard');
+    pushToast('Nastavení', 'Použito a demo resetováno.');
+  }
+
+  function renderTokens(){
+    const cs = getComputedStyle(document.documentElement);
+    const keys = [
+      '--kb-red','--kb-ink','--kb-neutral',
+      '--red-hover','--red-pressed','--red-soft','--red-outline',
+      '--bg','--surface','--border','--muted'
+    ];
+    const html = keys.map(k => {
+      const v = cs.getPropertyValue(k).trim();
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+        <div>${k}</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="mono">${v}</span>
+          <span style="width:18px;height:18px;border-radius:6px;border:1px solid var(--border);background:${v};display:inline-block;"></span>
+        </div>
+      </div>`;
+    }).join('');
+    document.getElementById('tokens').innerHTML = html;
+  }
+
+  // --- Global render
+  function renderAll(){
+    maybeShowOnboarding();
+    renderPills();
+    renderKpis();
+    renderHoldings();
+    renderMarketList();
+    renderTransactions();
+    drawChart();
+    renderTokens();
+  }
+
+  // --- Wire events
+  function wireEvents(){
+    // searching
+    document.getElementById('holdingsSearch').addEventListener('input', renderHoldings);
+    document.getElementById('marketSearch').addEventListener('input', renderMarketList);
+
+    // quick CTAs
+    document.getElementById('ctaBuy').addEventListener('click', ()=>{ setRoute('invest'); });
+    document.getElementById('btnQuickBuy').addEventListener('click', ()=>{ setRoute('invest'); });
+
+    document.getElementById('ctaSell').addEventListener('click', ()=>{
+      setRoute('invest');
+      // try preselect first holding
+      const sym = Object.keys(state.holdings)[0];
+      if(sym){ selectInstrument(sym); document.getElementById('orderSide').value='sell'; updateOrder(); }
+      else pushToast('Tip', 'Nejdřív musíte něco koupit.');
+    });
+
+    document.getElementById('ctaDeposit').addEventListener('click', ()=>{
+      const add = prompt('Kolik hotovosti přidat (CZK)?', '5000');
+      const v = parseFloat(add);
+      if(!isFinite(v) || v<=0) return;
+      state.cash += v;
+      state.transactions.push({ts:Date.now(), type:'DEPOSIT', valueCzk:v});
+      saveState();
+      renderAll();
+      pushToast('Přidáno', `${fmt.money(convertFromCzk(v), state.currency)} do hotovosti.`);
+    });
+
+    document.getElementById('ctaLearn').addEventListener('click', ()=>{
+      alert('Zjednodušené doporučení pro začátek:\n\n• Začněte malou částkou (např. 200–500 Kč)\n• Preferujte diverzifikované ETF\n• Neřešte krátkodobé výkyvy\n• Pravidelnost > perfektní načasování\n\n(Toto je pouze demo UI, ne investiční doporučení.)');
+    });
+
+    // Segmented chart
+    document.querySelectorAll('.seg').forEach(btn => {
+      btn.addEventListener('click', ()=>{
+        document.querySelectorAll('.seg').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        rangeDays = parseInt(btn.dataset.range,10) || 30;
+        drawChart();
+      });
+    });
+
+    // Order inputs
+    ['orderSide','orderMode','orderAmount'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener('input', ()=>{ if(id!=='orderAmount') updateOrder(false); else computeEstimate(); });
+      el.addEventListener('change', ()=>{ if(id!=='orderAmount') updateOrder(false); else computeEstimate(); });
+    });
+
+    document.getElementById('btnResetOrder').addEventListener('click', clearOrder);
+
+    document.getElementById('btnPreview').addEventListener('click', ()=>{
+      // build pending order from summary
+      if(!selectedSymbol) return;
+      const ps = state.priceState[selectedSymbol];
+      const pCzk = toCzk(ps.price, ps.currency);
+      const side = document.getElementById('orderSide').value;
+      const mode = document.getElementById('orderMode').value;
+      const raw = parseFloat(document.getElementById('orderAmount').value);
+      if(!isFinite(raw) || raw<=0) return;
+
+      let qty = (mode==='czk') ? (raw / pCzk) : raw;
+      qty = Math.round(qty*1e6)/1e6;
+      const valueCzk = qty * pCzk;
+
+      openModal({symbol:selectedSymbol, side, qty, priceCzk:pCzk, valueCzk});
+    });
+
+    // Modal buttons
+    document.getElementById('mClose').addEventListener('click', closeModal);
+    document.getElementById('mBack').addEventListener('click', closeModal);
+    document.getElementById('mConfirm').addEventListener('click', ()=>{
+      if(!pendingOrder) return;
+      executeOrder(pendingOrder);
+      closeModal();
+    });
+
+    // Close modal on backdrop click
+    modal.addEventListener('click', (e)=>{
+      if(e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e)=>{
+      if(e.key==='Escape' && modal.classList.contains('show')) closeModal();
+    });
+
+    // onboarding
+    document.getElementById('dismissCallout').addEventListener('click', ()=>{
+      state.onboardingDismissed = true;
+      saveState();
+      maybeShowOnboarding();
+    });
+
+    // Activity
+    document.getElementById('btnExport').addEventListener('click', exportJson);
+    document.getElementById('btnWipe').addEventListener('click', wipe);
+
+    // Settings
+    document.getElementById('setCurrency').addEventListener('change', (e)=>{
+      state.currency = e.target.value;
+      saveState();
+      renderAll();
+    });
+    document.getElementById('btnApply').addEventListener('click', applySettings);
+    document.getElementById('btnShowTokens').addEventListener('click', ()=>{
+      document.getElementById('tokens').scrollIntoView({behavior:'smooth', block:'start'});
+      pushToast('Tokeny', 'Níže vidíte použité barvy a odvozené stavy.');
+    });
+  }
+
+  // init
+  let state = loadState();
+  seedPrices();
+  wireNav();
+  wireEvents();
+
+  // ensure there is at least one history point
+  if(!state.history || state.history.length === 0){
+    pushHistoryPoint();
+  }
+
+  // Initial render
+  renderAll();
+
+  // price tick
+  setInterval(()=>{
+    tickPrices();
+    // update chart/holdings/market and kpis
+    pushHistoryPoint();
+    renderAll();
+    // keep order panel up to date
+    updateOrder(false);
+  }, 5000);
+
+  // Handle resize for chart
+  window.addEventListener('resize', ()=> drawChart());
+
+  </script>
+</body>
+</html>
